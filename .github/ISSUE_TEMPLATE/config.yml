@@ -1,0 +1,8 @@
+blank_issues_enabled: false
+contact_links:
+  - name: Read the README
+    url: https://github.com/realBritakee/discord-mcp#readme
+    about: Setup, configuration and the list of tools. Most questions are answered there.
+  - name: Upstream project
+    url: https://github.com/SaseQ/discord-mcp
+    about: Problems that are not about the forum tag tools may belong to the original project.

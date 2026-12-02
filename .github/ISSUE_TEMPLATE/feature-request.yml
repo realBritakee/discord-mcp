@@ -1,0 +1,26 @@
+name: Feature request
+description: Suggest a new tool or an improvement.
+title: "[Feature] "
+labels: ["enhancement"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for the idea. This is a hobby fork, so I cannot promise a date, but every request is read.
+  - type: textarea
+    id: problem
+    attributes:
+      label: What do you want to do?
+      description: Describe the task in Discord that you cannot do with the current tools.
+    validations:
+      required: true
+  - type: textarea
+    id: idea
+    attributes:
+      label: What should the tool do?
+      description: Name, inputs and result, if you have an idea.
+  - type: textarea
+    id: other
+    attributes:
+      label: Alternatives
+      description: What you do today instead.

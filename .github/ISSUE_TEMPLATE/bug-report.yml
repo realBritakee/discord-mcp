@@ -1,0 +1,52 @@
+name: Bug report
+description: A tool fails, returns wrong data or the server does not start.
+title: "[Bug] "
+labels: ["bug"]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Thanks for taking the time. One problem per report, please.
+        This is a fork of SaseQ/discord-mcp. Problems that also happen in the upstream project may be better reported there.
+        Never paste your bot token. Remove it from logs and config before you post.
+  - type: input
+    id: version
+    attributes:
+      label: Version
+      description: The commit or release you built from.
+      placeholder: "5706eef"
+    validations:
+      required: true
+  - type: dropdown
+    id: run
+    attributes:
+      label: How do you run it?
+      options:
+        - Jar (java -jar)
+        - Docker
+        - Other (name it below)
+    validations:
+      required: true
+  - type: input
+    id: client
+    attributes:
+      label: MCP client
+      placeholder: "Claude Code, Claude Desktop, ..."
+  - type: input
+    id: tool
+    attributes:
+      label: Tool name
+      description: The tool that fails, for example create_forum_tag.
+  - type: textarea
+    id: what
+    attributes:
+      label: What happened?
+      description: What you did, what you expected and what happened instead.
+    validations:
+      required: true
+  - type: textarea
+    id: log
+    attributes:
+      label: Error message or log
+      description: Paste the relevant lines. Remove tokens and private IDs.
+      render: text
