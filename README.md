@@ -22,6 +22,28 @@ designed to integrate Discord bots with MCP-compatible applications such as Clau
 Discord by managing channels, sending messages, and retrieving server information. Ideal for building powerful Discord automation and AI-driven workflows.
 
 
+## 🍴 About this fork
+
+This is a fork of [SaseQ/discord-mcp](https://github.com/SaseQ/discord-mcp) (MIT licence) that adds forum tag management: `create_forum_tag`, `edit_forum_tag` and `delete_forum_tag`. Everything else is unchanged.
+
+### Quick start on Windows (no Docker)
+
+1. Install JDK 21 or newer and [Maven](https://maven.apache.org/download.cgi).
+2. Create a bot in the [Discord Developer Portal](https://discord.com/developers/applications), copy its token and invite it to your server with the permissions you want it to use (for tags: Manage Channels).
+3. Clone and build:
+   ```powershell
+   git clone https://github.com/realBritakee/discord-mcp
+   cd discord-mcp
+   mvn -DskipTests package
+   ```
+4. Add the server to your AI client. For Claude Code:
+   ```powershell
+   claude mcp add discord-mcp -e DISCORD_TOKEN=your-bot-token -e DISCORD_GUILD_ID=your-server-id -- java -jar C:\path\to\discord-mcp\target\discord-mcp-1.0.0.jar
+   ```
+5. Restart the client. Ask it, for example: "Create a forum `help` in my server with the tags Bug and Question."
+
+`DISCORD_GUILD_ID` is optional. Keep the token private: anyone who has it controls your bot, and it must never be committed.
+
 ## 🔬 Installation
 
 ### ► 🐳 Docker Installation (Recommended)
@@ -413,6 +435,9 @@ Remote MCP Connector:
 - [`get_forum_channel_info`](): Get detailed information about a forum channel including tags and settings
 - [`list_forum_tags`](): List all available tags in a forum channel
 - [`create_forum_post`](): Create a new forum post (thread) with an initial message in a forum channel
+- [`create_forum_tag`](): Add a tag to a forum channel (name, optional emoji, moderated-only flag; max 20 tags per forum)
+- [`edit_forum_tag`](): Rename a forum tag or change its moderated-only flag; the tag ID stays the same
+- [`delete_forum_tag`](): Remove a tag from a forum channel
 - [`list_forum_posts`](): List active posts (threads) in a forum channel
 - [`modify_forum_post`](): Modify a forum post: lock/unlock, archive/unarchive, pin/unpin, or change applied tags
 

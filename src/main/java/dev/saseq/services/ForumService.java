@@ -6,7 +6,12 @@ import net.dv8tion.jda.api.entities.channel.attribute.IPostContainer;
 import net.dv8tion.jda.api.entities.channel.concrete.Category;
 import net.dv8tion.jda.api.entities.channel.concrete.ForumChannel;
 import net.dv8tion.jda.api.entities.channel.concrete.ThreadChannel;
+import net.dv8tion.jda.api.entities.channel.forums.BaseForumTag;
 import net.dv8tion.jda.api.entities.channel.forums.ForumPost;
+import net.dv8tion.jda.api.entities.channel.forums.ForumTagData;
+import net.dv8tion.jda.api.entities.emoji.Emoji;
+import net.dv8tion.jda.api.entities.emoji.EmojiUnion;
+import net.dv8tion.jda.api.utils.data.DataObject;
 import net.dv8tion.jda.api.entities.channel.forums.ForumTag;
 import net.dv8tion.jda.api.entities.channel.forums.ForumTagSnowflake;
 import net.dv8tion.jda.api.entities.channel.middleman.GuildChannel;
@@ -284,5 +289,120 @@ public class ForumService {
         if (reason != null && !reason.isEmpty()) manager.reason(reason);
         manager.complete();
         return "Updated forum post: " + thread.getName() + " (ID: " + thread.getId() + ")";
+    }
+
+    private static final int MAX_FORUM_TAGS = 20;
+
+    /** An existing tag with a new name or moderated flag; keeps the tag ID so Discord edits it in place. */
+    private record EditedTag(ForumTag base, String name, boolean moderated) implements BaseForumTag {
+        @Override
+        public String getName() {
+            return name;
+        }
+
+        @Override
+        public boolean isModerated() {
+            return moderated;
+        }
+
+        @Override
+        public EmojiUnion getEmoji() {
+            return base.getEmoji();
+        }
+
+        @Override
+        public DataObject toData() {
+            DataObject data = base.toData();
+            data.put("name", name);
+            data.put("moderated", moderated);
+            return data;
+        }
+    }
+
+    private static void applyTags(ForumChannel forum, List<BaseForumTag> tags, String reason) {
+        var manager = forum.getManager().setAvailableTags(tags);
+        if (reason != null && !reason.isEmpty()) manager.reason(reason);
+        manager.complete();
+    }
+
+    private static ForumTag findTag(ForumChannel forum, String tagId) {
+        if (tagId == null || tagId.isEmpty()) throw new IllegalArgumentException("tagId cannot be null");
+        return forum.getAvailableTags().stream()
+                .filter(t -> t.getId().equals(tagId))
+                .findFirst()
+                .orElseThrow(() -> new IllegalArgumentException("Tag not found by tagId in this forum"));
+    }
+
+    @Tool(name = "create_forum_tag", description = "Add a tag to a forum channel (a forum holds at most 20 tags)")
+    public String createForumTag(@ToolParam(description = "Discord server ID", required = false) String guildId,
+                                 @ToolParam(description = "Forum channel ID") String channelId,
+                                 @ToolParam(description = "Tag name (max 20 characters)") String name,
+                                 @ToolParam(description = "Only moderators can apply the tag (true/false)", required = false) String moderated,
+                                 @ToolParam(description = "Unicode emoji shown on the tag, for example 🐛", required = false) String emoji,
+                                 @ToolParam(description = "Reason for audit log", required = false) String reason) {
+        Guild guild = getGuild(guildId);
+        ForumChannel forum = resolveForumChannel(guild, channelId);
+        if (name == null || name.isBlank()) throw new IllegalArgumentException("name cannot be null");
+        if (name.length() > ForumTag.MAX_NAME_LENGTH) {
+            throw new IllegalArgumentException("name is longer than " + ForumTag.MAX_NAME_LENGTH + " characters");
+        }
+        List<BaseForumTag> tags = new ArrayList<>(forum.getAvailableTags());
+        if (tags.size() >= MAX_FORUM_TAGS) {
+            throw new IllegalArgumentException("The forum already has the maximum of " + MAX_FORUM_TAGS + " tags");
+        }
+        ForumTagData tag = new ForumTagData(name);
+        if (moderated != null && !moderated.isEmpty()) tag.setModerated(Boolean.parseBoolean(moderated));
+        if (emoji != null && !emoji.isEmpty()) tag.setEmoji(Emoji.fromUnicode(emoji));
+        tags.add(tag);
+        applyTags(forum, tags, reason);
+        return "Created tag " + name + " on forum " + forum.getName() + " (" + tags.size() + " tags)";
+    }
+
+    @Tool(name = "edit_forum_tag", description = "Rename a forum tag or change whether only moderators can apply it. Use list_forum_tags to get the tag ID")
+    public String editForumTag(@ToolParam(description = "Discord server ID", required = false) String guildId,
+                               @ToolParam(description = "Forum channel ID") String channelId,
+                               @ToolParam(description = "ID of the tag to edit") String tagId,
+                               @ToolParam(description = "New tag name (max 20 characters)", required = false) String name,
+                               @ToolParam(description = "Only moderators can apply the tag (true/false)", required = false) String moderated,
+                               @ToolParam(description = "Reason for audit log", required = false) String reason) {
+        Guild guild = getGuild(guildId);
+        ForumChannel forum = resolveForumChannel(guild, channelId);
+        ForumTag target = findTag(forum, tagId);
+        boolean hasName = name != null && !name.isBlank();
+        boolean hasModerated = moderated != null && !moderated.isEmpty();
+        if (!hasName && !hasModerated) {
+            throw new IllegalArgumentException("At least one of name or moderated must be provided");
+        }
+        if (hasName && name.length() > ForumTag.MAX_NAME_LENGTH) {
+            throw new IllegalArgumentException("name is longer than " + ForumTag.MAX_NAME_LENGTH + " characters");
+        }
+        List<BaseForumTag> tags = new ArrayList<>();
+        for (ForumTag tag : forum.getAvailableTags()) {
+            if (tag.getId().equals(target.getId())) {
+                tags.add(new EditedTag(tag,
+                        hasName ? name : tag.getName(),
+                        hasModerated ? Boolean.parseBoolean(moderated) : tag.isModerated()));
+            } else {
+                tags.add(tag);
+            }
+        }
+        applyTags(forum, tags, reason);
+        return "Updated tag " + target.getName() + " (ID: " + target.getId() + ") on forum " + forum.getName();
+    }
+
+    @Tool(name = "delete_forum_tag", description = "Remove a tag from a forum channel. Posts that used the tag lose it. Use list_forum_tags to get the tag ID")
+    public String deleteForumTag(@ToolParam(description = "Discord server ID", required = false) String guildId,
+                                 @ToolParam(description = "Forum channel ID") String channelId,
+                                 @ToolParam(description = "ID of the tag to delete") String tagId,
+                                 @ToolParam(description = "Reason for audit log", required = false) String reason) {
+        Guild guild = getGuild(guildId);
+        ForumChannel forum = resolveForumChannel(guild, channelId);
+        ForumTag target = findTag(forum, tagId);
+        List<BaseForumTag> tags = new ArrayList<>();
+        for (ForumTag tag : forum.getAvailableTags()) {
+            if (!tag.getId().equals(target.getId())) tags.add(tag);
+        }
+        applyTags(forum, tags, reason);
+        return "Deleted tag " + target.getName() + " from forum " + forum.getName() + " (" + tags.size() + " tags left)";
     }
 }
